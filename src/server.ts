@@ -48,18 +48,27 @@ app.get<{ Params: { endpoint: string } }>(
 
         try {
             const response = await fetch(url, {
-    redirect: "error"
+    redirect: "error",
+    signal: AbortSignal.timeout(5000)
 });
+
             const data = await response.json();
 
             return reply.code(response.status).send(data);
 
         } catch (error) {
-            return reply.code(502).send({
-                error: "Bad Gateway",
-                message: "Upstream server unavailable"
-            });
-        }
+    if (error instanceof Error && error.name === "TimeoutError") {
+        return reply.code(504).send({
+            error: "Gateway Timeout",
+            message: "Upstream server took too long to respond"
+        });
+    }
+
+    return reply.code(502).send({
+        error: "Bad Gateway",
+        message: "Upstream server unavailable"
+    });
+}
     }
 );
 
@@ -69,11 +78,12 @@ app.post<{ Body: { endpoint: string; url: string } }>(
     "/routes",
     async (request, reply) => {
     
-    const { endpoint, url } = request.body;
+    const { endpoint, url } = request.body ?? {};
         if (
     typeof endpoint !== "string" ||
     typeof url !== "string" ||
-    !endpoint.trim() ||
+    !/^[a-zA-Z0-9_-]+$/.test(endpoint) ||
+endpoint === "__proto__" ||
     !url.trim()
            ) 
 {
