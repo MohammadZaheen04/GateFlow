@@ -1,33 +1,10 @@
 import Fastify from "fastify";
 import { routes } from "./registry";
+import { getDestinationError } from "./utils/validation";
 
 const app = Fastify({
     logger: true
 });
-
-const allowedOrigins = new Set([
-    "https://jsonplaceholder.typicode.com",
-    "https://dummyjson.com"
-]);
-
-function getDestinationError(url: string): string | undefined {
-    let parsedUrl: URL;
-    try {
-        parsedUrl = new URL(url);
-    } catch {
-        return "Invalid URL";
-    }
-
-    if (
-        parsedUrl.protocol !== "https:" ||
-        !allowedOrigins.has(parsedUrl.origin) ||
-        parsedUrl.username ||
-        parsedUrl.password
-    ) {
-        return "Upstream destination not allowed";
-    }
-}
-
 
 app.get<{ Params: { endpoint: string } }>(
     "/proxy/:endpoint",
@@ -97,6 +74,7 @@ if (Object.hasOwn(routes, endpoint)) {
         error: "Route already exists"
     });
 }
+
         const destinationError = getDestinationError(url);
         if (destinationError) {
             return reply.code(400).send({ error: destinationError });
